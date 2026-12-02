@@ -13,6 +13,43 @@ export type AdvisoryListItem = {
   currentReleaseDate?: string
 }
 
+/** An entry of `GET /api/v2/advisories`; values missing in the CSAF document are `null`. */
+export type AdvisoryPageItem = Omit<
+  AdvisoryListItem,
+  'title' | 'documentTrackingId' | 'currentReleaseDate'
+> & {
+  title: string | null
+  documentTrackingId: string | null
+  currentReleaseDate: string | null
+  trackingVersion: string | null
+  trackingStatus: string | null
+  lastUpdated: string | null
+  lastUpdatedBy: string | null
+  createdAt: string | null
+  initialReleaseDate: string | null
+  publisherName: string | null
+  /** The highest CVSS base score: v4, else v3, else v2. */
+  critical: number | null
+}
+
+export type AdvisoryPage = {
+  items: AdvisoryPageItem[]
+  page: number
+  size: number
+  totalElements: number
+}
+
+export type AdvisoryPageParams = {
+  /** Zero-based. */
+  page: number
+  /** At least 1, or -1 for all entries (then `page` must be 0). */
+  size: number
+  /** Each `field` or `field,asc|desc`. */
+  sort?: string[]
+  /** Filter expression as JSON. */
+  expression?: string | undefined
+}
+
 export type AdvisoryDetail = AdvisoryListItem & {
   revision: string
   csaf: unknown
@@ -38,6 +75,7 @@ export type WorkflowStateChangeOptions = {
 }
 
 const API_BASE = '/api/v1'
+const API_BASE_V2 = '/api/v2'
 
 function withQuery(path: string, params: Record<string, string>): string {
   return `${path}?${new URLSearchParams(params)}`
@@ -53,8 +91,16 @@ async function asRevision(
 
 const jsonHeaders = { 'Content-Type': 'application/json' }
 
-export function listAdvisories(): Promise<ApiResult<AdvisoryListItem[]>> {
-  return fetchApiOrRedirect(`${API_BASE}/advisories`)
+export function listAdvisoryPage(
+  params: AdvisoryPageParams,
+): Promise<ApiResult<AdvisoryPage>> {
+  const query = new URLSearchParams({
+    page: String(params.page),
+    size: String(params.size),
+  })
+  for (const sort of params.sort ?? []) query.append('sort', sort)
+  if (params.expression) query.set('expression', params.expression)
+  return fetchApiOrRedirect(`${API_BASE_V2}/advisories?${query}`)
 }
 
 export function getAdvisory(

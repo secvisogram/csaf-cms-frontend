@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { emptyPage, LIST_URL } from './advisoryList'
 
 // Template for future feature specs: the CMS backend can be mocked via
 // page.route() without a real backend/docker instance.
@@ -17,9 +18,15 @@ test('advisory dashboard loads with a mocked backend', async ({ page }) => {
   await page.route('**/oauth2/userinfo', (route) =>
     route.fulfill({ json: { groups: [] } }),
   )
-  await page.route('**/api/v1/advisories', (route) =>
+  await page.route(LIST_URL, (route) =>
     route.fulfill({
-      json: [{ advisoryId: 'intercepted-advisory', allowedStateChanges: [] }],
+      json: {
+        ...emptyPage,
+        items: [
+          { advisoryId: 'intercepted-advisory', allowedStateChanges: [] },
+        ],
+        totalElements: 1,
+      },
     }),
   )
 
