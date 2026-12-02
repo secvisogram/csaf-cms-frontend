@@ -62,3 +62,10 @@ export const SortIcon: React.FC<
     />
   </svg>
 )
+
+export const PencilIcon: React.FC<IconProps> = ({ className }) => (
+  <svg {...svgProps} className={className}>
+    <path d="m10.5 3 2.5 2.5L5.5 13H3v-2.5L10.5 3Z" />
+    <path d="m9 4.5 2.5 2.5" />
+  </svg>
+)
