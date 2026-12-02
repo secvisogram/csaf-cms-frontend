@@ -8,7 +8,7 @@ csaf-cms-frontend's own API client must reproduce, since it takes over every bac
 | Endpoint                                         | Method | Purpose                                        | Key request params                                            | Notes                                                                                                                                           |
 | ------------------------------------------------ | ------ | ---------------------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/advisories`                                    | POST   | Create a new advisory                          | `{ csaf, summary, legacyVersion }`                            | `csaf` is the full CSAF document                                                                                                                |
-| `/advisories`                                    | GET    | List all advisories                            | —                                                             | Returns advisory summaries (see shape below)                                                                                                    |
+| `/advisories`                                    | GET    | List all advisories                            | —                                                             | Replaced on the dashboard by [v2](#paged-advisory-list-get-apiv2advisories). Returns summaries (see shape below)                                |
 | `/advisories/{advisoryId}`                       | GET    | Get full advisory detail                       | path: `advisoryId`                                            | Returns `csaf` + CMS metadata + `revision`                                                                                                      |
 | `/advisories/{advisoryId}`                       | PATCH  | Update an advisory                             | `{ csaf, summary, legacyVersion }`, query: `revision`         | Optimistic concurrency via `revision`                                                                                                           |
 | `/advisories/{advisoryId}`                       | DELETE | Delete an advisory                             | query: `revision`                                             |                                                                                                                                                 |
@@ -24,6 +24,71 @@ csaf-cms-frontend's own API client must reproduce, since it takes over every bac
 **Workflow-state parameters:** the backend has one handler per target state, so `documentTrackingStatus` is only optional for some of them. It is **required** (`Interim` or `Final`) when the target state is `Published`; omitting it yields a 400. `proposedTime` is optional for `RfPublication`, `AutoPublish` and `Published`.
 
 **CSRF:** the backend enables CSRF by default (`csaf.csrf.enabled`). Every non-GET/HEAD request must send the value of the `XSRF-TOKEN` cookie as an `X-XSRF-TOKEN` header; if the cookie is not set yet, a prior `GET /about` makes the backend set it.
+
+## Paged advisory list (`GET /api/v2/advisories`)
+
+The dashboard lists advisories with the paged v2 endpoint. `GET /api/v1/advisories` is no longer used by csaf-cms-frontend.
+
+| Query parameter | Meaning                                                                                                                      |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `page`          | Zero-based page number, default `0`                                                                                          |
+| `size`          | Entries per page, at least `1`, default `50`. `-1` returns all entries (then `page` must be `0`)                             |
+| `sort`          | `field` or `field,asc\|desc`. Default `lastUpdated,desc`. Empty values sort last. Text fields sort by the database collation |
+| `expression`    | Filter expression as JSON (see below)                                                                                        |
+
+**Response:** `{ items, page, size, totalElements }`. A page beyond the last one has no `items`. Invalid `page`, `size`, `sort` or `expression` yield `400` with `{ message }`.
+
+**Differences from v1:** version snapshots of published advisories are not listed. Values missing in the CSAF document are `null` (this includes `title`), and missing arrays are empty.
+
+**Item fields:** the fields of the v1 list item, plus:
+
+| Field                                       | Type     | Meaning                                                                              |
+| ------------------------------------------- | -------- | ------------------------------------------------------------------------------------ |
+| `trackingVersion`                           | string?  | `document.tracking.version`                                                          |
+| `trackingStatus`                            | string?  | `document.tracking.status`, for example `draft`                                      |
+| `lastUpdated`                               | string?  | ISO instant of the last write, set by the server                                     |
+| `lastUpdatedBy`                             | string?  | User of the last write                                                               |
+| `createdAt`                                 | string?  | ISO instant                                                                          |
+| `initialReleaseDate`                        | string?  | ISO instant, `document.tracking.initial_release_date`                                |
+| `publisherName`                             | string?  | `document.publisher.name`                                                            |
+| `critical`                                  | number?  | Highest CVSS base score: v4, else v3, else v2                                        |
+| `cvssV2Score`, `cvssV3Score`, `cvssV4Score` | number?  | Highest base score of that version over all vulnerabilities                          |
+| `category`, `csafVersion`, `tlp`            | string?  | `document.category`, `document.csaf_version`, `document.distribution.tlp.label`      |
+| `revisionHistoryLength`                     | number?  | Entries in `document.tracking.revision_history`                                      |
+| `cves`, `vulnerabilityIds`, `aliases`       | string[] | `vulnerabilities[].cve`, `vulnerabilities[].ids[].text`, `document.tracking.aliases` |
+
+**Sort fields:** `workflowState` (alphabetical by the raw value, not in lifecycle order), `owner`, `lastUpdated`, `lastUpdatedBy`, `createdAt`, `trackingId`, `title`, `currentReleaseDate`, `trackingVersion` (text order), `trackingStatus`, `category`, `csafVersion`, `tlp`, `initialReleaseDate`, `publisherName`, `revisionHistoryLength`, `cvssV2Score`, `cvssV3Score`, `cvssV4Score`, `critical`. `changeable` and `deletable` depend on the user and cannot be sorted or filtered.
+
+**Filter expression:** the JSON format of v1 (`AND`, `OR`, `Operator`), only on fields stored as columns, with the selector as the CSAF path (`["csaf","document","title"]`, not `["title"]`). Text values support `Equal` and `ContainsIgnoreCase` (`%` and `_` in the value are literal). The text selectors are `["owner"]`, `["workflowState"]`, `["lastUpdated"]`, `["lastUpdatedBy"]`, `["createdAt"]` and the CSAF paths for the tracking ID, title, current and initial release date, version, status, category, CSAF version, TLP label, publisher name, aliases, `vulnerabilities[].cve` and `vulnerabilities[].ids[].text`. On array fields an advisory matches if any element matches. The dashboard sends:
+
+```json
+{
+  "type": "AND",
+  "expressions": [
+    {
+      "type": "Operator",
+      "selector": ["workflowState"],
+      "operatorType": "Equal",
+      "valueType": "Text",
+      "value": "Draft"
+    },
+    {
+      "type": "OR",
+      "expressions": [
+        {
+          "type": "Operator",
+          "selector": ["csaf", "document", "title"],
+          "operatorType": "ContainsIgnoreCase",
+          "valueType": "Text",
+          "value": "mocha"
+        }
+      ]
+    }
+  ]
+}
+```
+
+There is no facet or count endpoint. The dashboard counts the advisories of a workflow state with a request of `size=1` and reads `totalElements`.
 
 ## External validator service (companion microservice, not the CMS backend)
 
