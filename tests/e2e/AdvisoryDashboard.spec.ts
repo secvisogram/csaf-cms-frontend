@@ -1007,7 +1007,9 @@ test('shows a no-match state with a reset button', async ({ page }) => {
   await page
     .getByRole('textbox', { name: 'Filter advisories' })
     .fill('does not exist')
-  await expect(page.getByText('No advisories match your filter.')).toBeVisible()
+  await expect(
+    page.getByRole('table').getByText('No advisories match your filter.'),
+  ).toBeVisible()
 
   await page.getByRole('button', { name: 'Reset filters' }).click()
   await expect(page.getByRole('row')).toHaveCount(3)
@@ -1020,10 +1022,34 @@ test('shows an empty state when there are no advisories', async ({ page }) => {
   await mockAdvisoryList(page, [])
   await page.goto('/')
 
-  await expect(page.getByText('There are no advisories yet.')).toBeVisible()
+  await expect(
+    page.getByRole('table').getByText('There are no advisories yet.'),
+  ).toBeVisible()
   await expect(page.getByRole('button', { name: 'Reset filters' })).toHaveCount(
     0,
   )
+})
+
+test('shows the empty state inside the table, in view when the table scrolls', async ({
+  page,
+}) => {
+  await mockAdvisoryList(page, [])
+  await page.setViewportSize({ width: 1000, height: 700 })
+  await page.goto('/')
+
+  const message = page
+    .getByRole('row')
+    .filter({ hasText: 'There are no advisories yet.' })
+  await expect(message).toHaveCount(1)
+  const container = page.locator('[aria-busy]')
+  expect(
+    await container.evaluate((el) => el.scrollWidth > el.clientWidth),
+  ).toBe(true)
+  await container.evaluate((el) => (el.scrollLeft = el.scrollWidth))
+
+  await expect(page.getByText('There are no advisories yet.')).toBeInViewport({
+    ratio: 1,
+  })
 })
 
 test('shows the full date and time as ISO value, and a dash without a release date', async ({

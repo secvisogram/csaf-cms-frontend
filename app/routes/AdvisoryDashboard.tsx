@@ -570,6 +570,8 @@ const AdvisoryDashboard = ({ loaderData }: Route.ComponentProps) => {
   const rows = table.getRowModel().rows
   const pageCount = table.getPageCount()
   const isFiltering = query.search !== '' || query.state !== undefined
+  const showEmptyState =
+    rows.length === 0 && !loaderData.loadFailed && !isLoading
   const first = totalElements === 0 ? 0 : query.page * query.size + 1
   const last = Math.min(totalElements, query.page * query.size + rows.length)
 
@@ -652,7 +654,7 @@ const AdvisoryDashboard = ({ loaderData }: Route.ComponentProps) => {
 
         <div
           aria-busy={isLoading}
-          className={`mt-5 overflow-auto rounded-lg border border-slate-200 bg-white transition-opacity motion-reduce:transition-none md:max-h-[calc(100vh-17rem)] md:min-h-48 ${isLoading ? 'opacity-60' : ''}`}
+          className={`@container mt-5 overflow-auto rounded-lg border border-slate-200 bg-white transition-opacity motion-reduce:transition-none md:max-h-[calc(100vh-17rem)] md:min-h-48 ${isLoading ? 'opacity-60' : ''}`}
         >
           <table className="w-full border-separate border-spacing-0 max-md:block">
             <thead className="max-md:sr-only">
@@ -697,6 +699,28 @@ const AdvisoryDashboard = ({ loaderData }: Route.ComponentProps) => {
               ))}
             </thead>
             <tbody className="max-md:block">
+              {showEmptyState && (
+                <tr className="max-md:block">
+                  <td colSpan={columns.length} className="p-0 max-md:block">
+                    <div className="sticky left-0 w-full px-6 py-10 text-center text-slate-600 md:w-[100cqw]">
+                      <p>
+                        {isFiltering
+                          ? t('dashboard.noMatches')
+                          : t('dashboard.empty')}
+                      </p>
+                      {isFiltering && (
+                        <button
+                          type="button"
+                          onClick={resetFilters}
+                          className={`mt-3 rounded-md border border-slate-300 bg-white px-3 py-1 text-sm font-medium text-slate-800 hover:bg-slate-100 ${focusRing}`}
+                        >
+                          {t('dashboard.resetFilters')}
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              )}
               {rows.map((row) => (
                 <tr
                   key={row.id}
@@ -738,23 +762,6 @@ const AdvisoryDashboard = ({ loaderData }: Route.ComponentProps) => {
             </tbody>
           </table>
         </div>
-
-        {rows.length === 0 && !loaderData.loadFailed && !isLoading && (
-          <div className="mt-2 rounded-lg border border-dashed border-slate-300 bg-white px-6 py-10 text-center text-slate-600">
-            <p>
-              {isFiltering ? t('dashboard.noMatches') : t('dashboard.empty')}
-            </p>
-            {isFiltering && (
-              <button
-                type="button"
-                onClick={resetFilters}
-                className={`mt-3 rounded-md border border-slate-300 bg-white px-3 py-1 text-sm font-medium text-slate-800 hover:bg-slate-100 ${focusRing}`}
-              >
-                {t('dashboard.resetFilters')}
-              </button>
-            )}
-          </div>
-        )}
 
         <nav
           aria-label={t('dashboard.pager.label')}
