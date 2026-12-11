@@ -10,7 +10,7 @@ import {
   getAbout,
   getAdvisory,
   getTemplate,
-  listAdvisories,
+  listAdvisoryPage,
   listTemplates,
   updateAdvisory,
 } from './backend'
@@ -40,13 +40,42 @@ describe('typed backend client', () => {
     vi.unstubAllGlobals()
   })
 
-  it('listAdvisories GETs /api/v1/advisories', async () => {
-    const fetchMock = mockFetchResolving(200, [{ advisoryId: '1' }])
+  it('listAdvisoryPage GETs /api/v2/advisories with page, size and sort', async () => {
+    const page = {
+      items: [{ advisoryId: '1' }],
+      page: 0,
+      size: 50,
+      totalElements: 1,
+    }
+    const fetchMock = mockFetchResolving(200, page)
 
-    const result = await listAdvisories()
+    const result = await listAdvisoryPage({
+      page: 2,
+      size: 25,
+      sort: ['title,asc'],
+    })
 
-    expect(fetchMock).toHaveBeenCalledWith('/api/v1/advisories', undefined)
-    expect(result).toEqual({ ok: true, data: [{ advisoryId: '1' }] })
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v2/advisories?page=2&size=25&sort=title%2Casc',
+      undefined,
+    )
+    expect(result).toEqual({ ok: true, data: page })
+  })
+
+  it('listAdvisoryPage sends the filter expression as one encoded parameter', async () => {
+    const fetchMock = mockFetchResolving(200, { items: [] })
+    const expression = '{"type":"Operator","value":"a&b"}'
+
+    await listAdvisoryPage({ page: 0, size: -1, expression })
+
+    const url = new URL(
+      (fetchMock.mock.calls[0] as unknown as [string])[0],
+      'http://localhost',
+    )
+    expect(url.pathname).toBe('/api/v2/advisories')
+    expect(url.searchParams.get('size')).toBe('-1')
+    expect(url.searchParams.get('expression')).toBe(expression)
+    expect(url.searchParams.has('sort')).toBe(false)
   })
 
   it('getAdvisory GETs /api/v1/advisories/{id}', async () => {

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { emptyPage, LIST_URL } from './advisoryList'
 
 const loadedDoc = {
   document: { csaf_version: '2.1', title: 'Example advisory' },
@@ -49,8 +50,9 @@ async function mockBackend(page: Page) {
         json: { id: 'some-advisory-id', revision: 'rev-1' },
       })
     }
-    return route.fulfill({ json: [] })
+    return route.fallback()
   })
+  await page.route(LIST_URL, (route) => route.fulfill({ json: emptyPage }))
   await page.route('**/api/v1/advisories/templates', (route) =>
     route.fulfill({ json: [] }),
   )

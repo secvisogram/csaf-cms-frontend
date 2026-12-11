@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { emptyPage, LIST_URL } from './advisoryList'
 
 const blankDoc = {
   document: { category: 'csaf_security_advisory', csaf_version: '2.0' },
@@ -38,10 +39,9 @@ async function mockBackend(
   await page.route('**/oauth2/userinfo', (route) =>
     route.fulfill({ json: { groups: options.groups ?? ['author'] } }),
   )
+  await page.route(LIST_URL, (route) => route.fulfill({ json: emptyPage }))
   await page.route('**/api/v1/advisories', (route) =>
-    route.request().method() === 'GET'
-      ? route.fulfill({ json: [] })
-      : route.fulfill({ status: 201, json: { id: 'new-id', revision: 'r1' } }),
+    route.fulfill({ status: 201, json: { id: 'new-id', revision: 'r1' } }),
   )
   await page.route('**/api/v1/advisories/templates', (route) =>
     options.templatesStatus
