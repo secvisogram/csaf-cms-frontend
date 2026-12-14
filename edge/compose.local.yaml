@@ -1,15 +1,13 @@
-# Overlay for the csaf-cms-backend development Compose stack (PostgreSQL branch): puts the edge
+# Overlay for the csaf-cms-backend development Compose stack (2.0.0 or later): puts the edge
 # in front of the private services in place of the stack's own reverse-proxy. Usage and
 # prerequisites are in the README ("Edge in front of the development Compose stack").
 services:
   reverse-proxy:
     profiles: ['disabled']
 
-  # Pinned by digest of the published feat-couchdb-to-postgres-migration image.
+  # Pinned by tag and digest of the published 2.0.0 image.
   backend-cms:
-    image: ghcr.io/secvisogram/csaf-cms-backend@sha256:8d5124a7f04c50eab9276e5c18f1b2e0953a45a2a96d68289d203289adadfa6b
-    # Only the PostgreSQL branch's stack defines cms-db; on a CouchDB checkout Compose fails here
-    # instead of starting a backend that cannot reach its database.
+    image: ghcr.io/secvisogram/csaf-cms-backend:2.0.0@sha256:56f1a014d8905a1111ff3a6c91f9c09ac02164a0ec36d4985743bb52f94a2633
     depends_on:
       cms-db:
         condition: service_healthy

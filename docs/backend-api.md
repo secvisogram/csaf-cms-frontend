@@ -145,7 +145,7 @@ csaf-cms-frontend has no standalone fallback. Its config loader throws if the fe
 
 | Field      | Type   | Meaning                                                                                             |
 | ---------- | ------ | --------------------------------------------------------------------------------------------------- |
-| `revision` | string | CouchDB-style token, required on every mutating call                                                |
+| `revision` | string | Optimistic-locking token, required on every mutating call                                           |
 | `csaf`     | object | The full CSAF document — this is the only field passed into `<secvisogram-editor>`'s `doc` property |
 
 All fields other than `csaf` are CMS/workflow concepts owned exclusively by csaf-cms-frontend; the embedded editor never sees or needs them.

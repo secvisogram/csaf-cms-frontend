@@ -95,10 +95,10 @@ After the first release publish, a maintainer must make the GHCR package public 
 
 The edge also proxies the private services: `/api/` and `/oauth2/` to oauth2-proxy, `/realms/csaf/` and `/resources/` to Keycloak (the browser is redirected to Keycloak on the public origin), and `/validate/api/v1/tests` and `/validate/api/v1/validate` to the validator (prefix stripped). Other realms (such as `master`) and `/admin/` return 404. Upstreams default to the Compose service names and can be set with `EDGE_UPSTREAM_OAUTH2_PROXY`, `EDGE_UPSTREAM_KEYCLOAK` and `EDGE_UPSTREAM_VALIDATOR` (`scheme://host:port`). Upstream names are re-resolved per request (resolver from `EDGE_RESOLVER`, default the container's DNS server), so restarting a private service does not require restarting the edge. Host and forwarded headers are derived from `EDGE_ORIGIN`.
 
-[`edge/compose.local.yaml`](edge/compose.local.yaml) is an overlay for the `csaf-cms-backend` development Compose stack of its PostgreSQL branch (`feat/couchdb-to-postgres-migration`). It disables the stack's `reverse-proxy`, pins the published backend image by digest and adds the edge on host port 80, because the stack's realm, Keycloak hostname and oauth2-proxy login URL are fixed to `http://localhost`.
+[`edge/compose.local.yaml`](edge/compose.local.yaml) is an overlay for the `csaf-cms-backend` development Compose stack (version 2.0.0 or later, which uses PostgreSQL). It disables the stack's `reverse-proxy`, pins the published backend image by digest and adds the edge on host port 80, because the stack's realm, Keycloak hostname and oauth2-proxy login URL are fixed to `http://localhost`.
 
 ```sh
-# in csaf-cms-backend (PostgreSQL branch): follow docker/README.md to create .env and docker/.env,
+# in csaf-cms-backend (2.0.0 or later): follow docker/README.md to create .env and docker/.env,
 # including CSAF_COOKIE_SECRET. Stop any other stack that uses port 80.
 npm ci --prefix vendor/secvisogram-editor
 npm run build:prod  # provides the expected asset inventory for the Compose smoke suite
@@ -108,7 +108,7 @@ docker compose -f ../csaf-cms-backend/docker/compose.yaml -f edge/compose.local.
 SMOKE_BASE_URL=http://localhost npm run test:smoke
 ```
 
-Replace `../csaf-cms-backend` with a checkout of the PostgreSQL branch; on `main` (CouchDB) Compose stops with `depends on undefined service "cms-db"`. To keep another checkout untouched, use a worktree: `git worktree add ../csaf-cms-backend-pg origin/feat/couchdb-to-postgres-migration`. Its untracked `.env` and `docker/.env` must be created there (copy the `.env.example` files). Stop any other stack on the same ports and container names first (such as the CouchDB one).
+Replace `../csaf-cms-backend` with your checkout. Use `main` or the tag `v2.0.0`; earlier versions used CouchDB, and their stack has no `cms-db` service, so Compose stops with `depends on undefined service "cms-db"`. To keep another checkout untouched, use a worktree: `git worktree add ../csaf-cms-backend-2.0.0 v2.0.0`. Its untracked `.env` and `docker/.env` must be created there (copy the `.env.example` files). Stop any other stack on the same ports and container names first. A database volume from an earlier build fails Flyway's checksum check, so remove it first (`docker compose down -v`).
 
 ## Testing
 
