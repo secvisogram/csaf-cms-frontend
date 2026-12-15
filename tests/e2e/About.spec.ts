@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { emptyPage, LIST_URL } from './advisoryList'
 
 const appConfig = {
   loginUrl: '/oauth2/sign_in',
@@ -14,9 +15,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/oauth2/userinfo', (route) =>
     route.fulfill({ json: { groups: ['author'] } }),
   )
-  await page.route('**/api/v1/advisories', (route) =>
-    route.fulfill({ json: [] }),
-  )
+  await page.route(LIST_URL, (route) => route.fulfill({ json: emptyPage }))
 })
 
 const dialogName = 'About CSAF CMS'

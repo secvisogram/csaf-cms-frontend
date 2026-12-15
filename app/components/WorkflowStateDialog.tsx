@@ -12,17 +12,16 @@ const TRACKING_STATUSES = ['Interim', 'Final']
 const PROPOSED_TIME_STATES = ['RfPublication', 'Published']
 
 type WorkflowStateDialogProps = {
-  advisory: Pick<
-    AdvisoryListItem,
-    'advisoryId' | 'allowedStateChanges' | 'currentReleaseDate'
-  >
+  advisory: Pick<AdvisoryListItem, 'advisoryId' | 'allowedStateChanges'> & {
+    currentReleaseDate?: string | null
+  }
   onClose: () => void
   /** Called with the new state after the backend accepted the change. */
   onChanged: (state: string) => void
 }
 
 /** Formats a date as the local `YYYY-MM-DDTHH:mm` value a datetime-local input expects; empty when missing or invalid. */
-function toDateTimeLocal(date: string | undefined): string {
+function toDateTimeLocal(date: string | null | undefined): string {
   const parsed = new Date(date ?? '')
   if (Number.isNaN(parsed.getTime())) return ''
   const pad = (value: number) => String(value).padStart(2, '0')
