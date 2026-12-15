@@ -13,6 +13,10 @@ services:
         condition: service_healthy
 
   edge:
+    build:
+      # Relative paths resolve against the backend stack's directory, so the checkout is passed in.
+      context: ${CSAF_CMS_FRONTEND_DIR:?set CSAF_CMS_FRONTEND_DIR to the csaf-cms-frontend checkout}
+      dockerfile: edge/Dockerfile
     image: csaf-cms-edge:local
     restart: on-failure
     environment:

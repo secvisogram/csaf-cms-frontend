@@ -86,12 +86,12 @@ The edge also proxies the private services: `/api/` and `/oauth2/` to oauth2-pro
 # including CSAF_COOKIE_SECRET. Stop any other stack that uses port 80.
 npm ci
 npm run build:prod  # provides the expected asset inventory for the Compose smoke suite
-docker buildx build --load -f edge/Dockerfile -t csaf-cms-edge:local .
-docker compose -f ../csaf-cms-backend/docker/compose.yaml -f edge/compose.local.yaml up -d edge backend-cms
+export CSAF_CMS_FRONTEND_DIR=$PWD  # the overlay builds the edge image from this checkout
+docker compose -f ../csaf-cms-backend/docker/compose.yaml -f edge/compose.local.yaml up -d --build edge backend-cms
 SMOKE_BASE_URL=http://localhost npm run test:smoke
 ```
 
-Replace `../csaf-cms-backend` with your checkout. Use `main` or the tag `v2.0.0`; earlier versions used CouchDB, and their stack has no `cms-db` service, so Compose stops with `depends on undefined service "cms-db"`. To keep another checkout untouched, use a worktree: `git worktree add ../csaf-cms-backend-2.0.0 v2.0.0`. Its untracked `.env` and `docker/.env` must be created there (copy the `.env.example` files). Stop any other stack on the same ports and container names first. A database volume from an earlier build fails Flyway's checksum check, so remove it first (`docker compose down -v`).
+Replace `../csaf-cms-backend` with your checkout. Compose builds the `edge` image itself (`--build`); `CSAF_CMS_FRONTEND_DIR` is needed because the overlay's relative paths would otherwise resolve against the backend stack's directory, and every `docker compose` command for this stack (including `down`) needs it set. Use `main` or the tag `v2.0.0`; earlier versions used CouchDB, and their stack has no `cms-db` service, so Compose stops with `depends on undefined service "cms-db"`. To keep another checkout untouched, use a worktree: `git worktree add ../csaf-cms-backend-2.0.0 v2.0.0`. Its untracked `.env` and `docker/.env` must be created there (copy the `.env.example` files). Stop any other stack on the same ports and container names first. A database volume from an earlier build fails Flyway's checksum check, so remove it first (`docker compose down -v`).
 
 ## Testing
 
