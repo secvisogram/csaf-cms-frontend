@@ -12,10 +12,5 @@
 !secvisogram-mock/**
 !scripts
 !scripts/buildProd.ts
-!vendor
-!vendor/secvisogram-editor
-!vendor/secvisogram-editor/package.json
-!vendor/secvisogram-editor/package-lock.json
-!vendor/secvisogram-editor/.npmrc
 !edge
 !edge/**
