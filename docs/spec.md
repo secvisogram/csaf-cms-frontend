@@ -167,14 +167,22 @@ Rules:
 - The host may only communicate through the documented properties/events. Property writes on a freshly created element must wait for `customElements.whenDefined('secvisogram-editor')`, otherwise writes risk being lost on an un-upgraded element.
 - `doc` is an optional JavaScript property containing the CSAF document. The host may set it to load a document and read it to obtain the latest value before saving. Each host write loads a new document and resets editor state and undo history; it is not an incremental update and does not emit `csaf-change`.
 - A host-supplied document follows the same version-detection behavior as a document opened from a file or URL. Loading a CSAF 2.1 document while the current editor mode is not 2.1 presents the existing beta confirmation; confirming switches to 2.1 and loads the document, while canceling leaves the current document unchanged. Other documents follow the existing file-open behavior without being rewritten to match the current editor mode. The editor has no public `schemaVersion` property and starts in 2.0 when no document has changed its internal mode.
-- If `doc` is omitted, the editor's local New Document flow remains available with its locally generated minimal and all-fields documents. CMS templates are fetched by the host and passed to the editor as `doc`.
+- If `doc` is never set, the editor starts on its own empty initial document and the host loads content through `doc`. The embedded editor has no New Document flow (its New button is hidden and its hotkey is ignored), so the host owns document creation. CMS templates are fetched by the host and passed to the editor as `doc`.
+- If the user cancels the CSAF 2.1 confirmation, the previous document stays and no event fires; the host cannot learn that the write was declined and can read `doc` back to see what the editor holds.
 - `locale` is an optional language code. Setting it changes the editor's independent i18next language; locale JSON is fetched at runtime from the editor asset tree through Webpack's public path. Locale changes are not reported back to the host.
 - `validatorUrl` is optional. When configured, the editor may call `POST {validatorUrl}/api/v1/validate` directly when the user requests remote validation. When it is unset, client-side validation continues without a remote request.
 
 #### Events
 
-- `csaf-change` is a standard custom event with `detail: { doc }`. It is emitted for changes originating inside the editor, including form/source edits and local template application, and is observable by a listener on the `<secvisogram-editor>` node. Host-originated `doc` writes do not emit it.
-- `csaf-validate` is a standard custom event with `detail: { errors, valid }`, observable on the `<secvisogram-editor>` node. Each error entry has `type` (`error`, `warning`, or `info`), `instancePath`, and `message`.
+- `csaf-change` is a standard custom event with `detail: { doc }`. It is emitted for changes originating inside the editor, such as form and source edits, and is observable by a listener on the `<secvisogram-editor>` node. Host-originated `doc` writes do not emit it.
+- `csaf-validate` is a standard custom event with `detail: { errors, valid }`, observable on the `<secvisogram-editor>` node. Each error entry has `type` (`error`, `warning`, or `info`), `instancePath`, `message` and an optional `testId` (the CSAF test ID, only present for errors that come from a numbered test).
+
+#### Embedded behavior and limits
+
+- Keyboard shortcuts act only while focus is inside the editor; key presses elsewhere are left to the browser and the host.
+- The editor registers no `beforeunload` handler; the host owns the unsaved-changes prompt.
+- One `<secvisogram-editor>` per page is supported, because instances share module-level state.
+- The `@secvisogram/editor` README must stay consistent with these rules; [embedding-contract.md](embedding-contract.md) remains the authoritative contract.
 
 ### Security Concept
 
@@ -204,7 +212,7 @@ The embedded editor uses its own independent i18next instance and loads locale J
 
 ### Error Handling & User Feedback Concept
 
-A single, consistent notification/toast pattern is used across the CMS shell for both backend-call failures (network errors, 4xx/5xx from csaf-cms-backend) and success confirmations (e.g. "Advisory saved"). Errors and notifications originating inside the embedded editor (export success/failure, validation-summary toasts, template-load errors) surface only within its own shadow root and are out of csaf-cms-frontend's responsibility. The host's toast system only ever reacts to the `csaf-validate` event and to its own backend-interaction outcomes, never to editor-internal state.
+A single, consistent notification/toast pattern is used across the CMS shell for both backend-call failures (network errors, 4xx/5xx from csaf-cms-backend) and success confirmations (e.g. "Advisory saved"). Errors and notifications originating inside the embedded editor (export success/failure, validation-summary toasts) surface only within its own shadow root and are out of csaf-cms-frontend's responsibility. The host's toast system only ever reacts to the `csaf-validate` event and to its own backend-interaction outcomes, never to editor-internal state.
 
 ## Architecture decisions
 

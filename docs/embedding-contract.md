@@ -22,7 +22,8 @@ All properties are set as JavaScript properties on the element, not as string at
 - Every write loads a new document. The editor resets its state and undo history; the write is not an incremental update and does not emit `csaf-change`.
 - A host-supplied document follows the same version detection as a document opened from a file or URL. Loading a CSAF 2.1 document while the editor is not in 2.1 mode shows the existing beta confirmation. Confirming switches to 2.1 and loads the document; canceling leaves the current document unchanged. Other documents are loaded without being rewritten to match the current mode.
 - The editor has no public `schemaVersion` property. It starts in CSAF 2.0 until a loaded document changes its mode.
-- If `doc` is never set, the editor's own New Document flow stays available with its locally generated minimal and all-fields documents. Templates provided by the CMS are fetched by the host and passed in as `doc`.
+- If `doc` is never set, the editor starts on its own empty initial document and the host loads content through `doc`. The embedded editor has no New Document flow: its New button is hidden and its hotkey is ignored, so the host owns document creation. Templates provided by the CMS are fetched by the host and passed in as `doc`.
+- If the user cancels the CSAF 2.1 confirmation, the previous document stays and no event fires, so the host cannot learn that the write was declined. To find out what the editor holds, read `doc` back.
 
 ### `locale`
 
@@ -40,12 +41,12 @@ The host sizes the element (`display: block` with a definite height, for example
 
 ## Events
 
-Both events are standard `CustomEvent`s dispatched on the `<secvisogram-editor>` element. Hosts must attach their listeners to the element itself; bubbling is not guaranteed.
+Both events are standard `CustomEvent`s dispatched on the `<secvisogram-editor>` element. The events do not bubble, so hosts must attach their listeners to the element itself.
 
-| Event           | `detail`            | Fired when                                                                                                      |
-| --------------- | ------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `csaf-change`   | `{ doc }`           | The document changes inside the editor, for example by a form edit, a source edit or applying a local template. |
-| `csaf-validate` | `{ errors, valid }` | A validation result is ready, after the debounced client-side validation (and the remote check, if requested).  |
+| Event           | `detail`            | Fired when                                                                                                     |
+| --------------- | ------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `csaf-change`   | `{ doc }`           | The user changes the document inside the editor, for example by a form edit or a source edit.                  |
+| `csaf-validate` | `{ errors, valid }` | A validation result is ready, after the debounced client-side validation (and the remote check, if requested). |
 
 ### `csaf-change`
 
@@ -57,14 +58,24 @@ Both events are standard `CustomEvent`s dispatched on the `<secvisogram-editor>`
 - `detail.valid` is `true` only if the client-side result and, when requested, the remote result are both valid.
 - Each entry in `detail.errors` has:
 
-  | Field          | Type                                 | Description                                 |
-  | -------------- | ------------------------------------ | ------------------------------------------- |
-  | `type`         | `'error'` \| `'warning'` \| `'info'` | Severity of the entry.                      |
-  | `instancePath` | string                               | JSON pointer to the affected part of `doc`. |
-  | `message`      | string                               | Human-readable description.                 |
+  | Field          | Type                                 | Description                                                                                                  |
+  | -------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+  | `type`         | `'error'` \| `'warning'` \| `'info'` | Severity of the entry.                                                                                       |
+  | `instancePath` | string                               | JSON pointer to the affected part of `doc`.                                                                  |
+  | `message`      | string                               | Human-readable description.                                                                                  |
+  | `testId`       | string (optional)                    | CSAF test ID, such as `6.1.27.11`. Only present for errors that come from a numbered test; otherwise absent. |
 
 - A failure to reach the validator microservice is an editor-local notification and does not mark the document as invalid.
 - A host that only needs to enable or disable saving can rely on `valid` alone, without interpreting CSAF-specific error paths.
+
+## Embedded behavior and limits
+
+- **No New Document flow.** The embedded editor offers no New button and ignores its hotkey. The host owns document creation and loads content through `doc`.
+- **Keyboard shortcuts.** The editor's shortcuts act only while keyboard focus is inside the editor. Key presses elsewhere on the page are left to the browser and the host. The key bindings are fixed defaults; the embedded editor never loads an app configuration, so the host cannot change them.
+- **Unsaved changes.** The editor does not register a `beforeunload` handler. The host owns the unsaved-changes prompt and tracks edits through `csaf-change` or by reading `doc`.
+- **One editor per page.** Only one `<secvisogram-editor>` per page is supported. Instances share module-level state such as the language, generated IDs and keyboard handling, so a second editor interferes with the first.
+
+The `@secvisogram/editor` README describes the same behavior from the editor's side. If the two differ, this document is the authoritative contract.
 
 ## Minimal host example
 
@@ -82,7 +93,12 @@ editor.addEventListener('csaf-validate', (event) => {
   const { valid, errors } = (
     event as CustomEvent<{
       valid: boolean
-      errors: { type: string; instancePath: string; message: string }[]
+      errors: {
+        type: string
+        instancePath: string
+        message: string
+        testId?: string
+      }[]
     }>
   ).detail
   // enable or disable saving based on `valid`

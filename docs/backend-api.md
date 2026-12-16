@@ -119,6 +119,8 @@ Full shape returned by the endpoint (unchanged):
 }
 ```
 
+`keyBindings` only configures secvisogram's standalone build. The embedded editor never loads an app configuration and uses fixed key bindings, and csaf-cms-frontend does not pass `keyBindings` to it.
+
 secvisogram's own fetch never rejects — on network failure it resolves `{ loginAvailable: false }`, which drives its standalone fallback;
 the standalone build's own slimmed-down fetch degrades the same way, simply treating a failed/empty response as "no validator configured".
 
