@@ -1,19 +1,10 @@
-# Build from the repository root. The editor registry token is required only for
-# the BuildKit secret mount on the editor dependency-install step.
+# Build from the repository root.
 FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS build
 
 WORKDIR /app
 
 COPY package.json package-lock.json ./
 RUN npm ci
-
-COPY vendor/secvisogram-editor/package.json \
-  vendor/secvisogram-editor/package-lock.json \
-  vendor/secvisogram-editor/.npmrc \
-  ./vendor/secvisogram-editor/
-RUN --mount=type=secret,id=github_npmrc,target=/run/secrets/github_npmrc,required=true \
-  cd vendor/secvisogram-editor && \
-  NPM_CONFIG_USERCONFIG=/run/secrets/github_npmrc npm ci
 
 COPY app ./app
 COPY public ./public
