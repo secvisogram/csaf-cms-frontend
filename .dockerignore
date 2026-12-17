@@ -11,6 +11,7 @@
 !secvisogram-mock
 !secvisogram-mock/**
 !scripts
+!scripts/build.ts
 !scripts/buildProd.ts
 !edge
 !edge/**

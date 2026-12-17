@@ -31,7 +31,7 @@ See [docs/spec.md](docs/spec.md) for the full architecture documentation (contex
 
 ## Getting started
 
-Requires Node 24 (see `.nvmrc`).
+Requires Node 24 (see `.nvmrc`; on Windows use a version manager such as `fnm` or `nvm-windows`, which do not read `.nvmrc` the same way). All npm scripts run on Linux, macOS and Windows; shell scripts that end up in Docker images are forced to LF via `.gitattributes`.
 
 ```sh
 npm install
@@ -64,7 +64,7 @@ Run the helper to start the image with `docker run` and execute the static edge 
 ```sh
 npm ci
 npx playwright install chromium
-scripts/smoke-edge-image.sh csaf-cms-edge:local
+npm run smoke:edge -- csaf-cms-edge:local
 ```
 
 `test:smoke` defaults to `http://localhost:8080`. The static checks in `edge.spec.ts` need no private services. `private-services.spec.ts` is for a running backend/auth/validator stack and is not run by the image CI job.
@@ -86,12 +86,24 @@ The edge also proxies the private services: `/api/` and `/oauth2/` to oauth2-pro
 # including CSAF_COOKIE_SECRET. Stop any other stack that uses port 80.
 npm ci
 npm run build:prod  # provides the expected asset inventory for the Compose smoke suite
-export CSAF_CMS_FRONTEND_DIR=$PWD  # the overlay builds the edge image from this checkout
-docker compose -f ../csaf-cms-backend/docker/compose.yaml -f edge/compose.local.yaml up -d --build edge backend-cms
-SMOKE_BASE_URL=http://localhost npm run test:smoke
+npm run compose:local -- up -d --build edge backend-cms
 ```
 
-Replace `../csaf-cms-backend` with your checkout. Compose builds the `edge` image itself (`--build`); `CSAF_CMS_FRONTEND_DIR` is needed because the overlay's relative paths would otherwise resolve against the backend stack's directory, and every `docker compose` command for this stack (including `down`) needs it set. Use `main` or the tag `v2.0.0`; earlier versions used CouchDB, and their stack has no `cms-db` service, so Compose stops with `depends on undefined service "cms-db"`. To keep another checkout untouched, use a worktree: `git worktree add ../csaf-cms-backend-2.0.0 v2.0.0`. Its untracked `.env` and `docker/.env` must be created there (copy the `.env.example` files). Stop any other stack on the same ports and container names first. A database volume from an earlier build fails Flyway's checksum check, so remove it first (`docker compose down -v`).
+Then run the smoke suite against `http://localhost`, setting `SMOKE_BASE_URL` for your shell:
+
+```sh
+SMOKE_BASE_URL=http://localhost npm run test:smoke               # bash, zsh
+```
+
+```powershell
+$env:SMOKE_BASE_URL = 'http://localhost'; npm run test:smoke     # PowerShell
+```
+
+```bat
+set SMOKE_BASE_URL=http://localhost && npm run test:smoke        & rem cmd
+```
+
+`npm run compose:local` runs `docker compose` with the backend stack and `edge/compose.local.yaml`; any arguments are passed on to Compose (use it for `down` as well). It expects the backend checkout at `../csaf-cms-backend`; pass `--backend-dir=<path>` as the first argument to use another location. Compose builds the `edge` image itself (`--build`); the helper sets `CSAF_CMS_FRONTEND_DIR` to this checkout because the overlay's relative paths would otherwise resolve against the backend stack's directory. Use `main` or the tag `v2.0.0`; earlier versions used CouchDB, and their stack has no `cms-db` service, so Compose stops with `depends on undefined service "cms-db"`. To keep another checkout untouched, use a worktree: `git worktree add ../csaf-cms-backend-2.0.0 v2.0.0`. Its untracked `.env` and `docker/.env` must be created there (copy the `.env.example` files). Stop any other stack on the same ports and container names first. A database volume from an earlier build fails Flyway's checksum check, so remove it first (`docker compose down -v`).
 
 ## Testing
 
