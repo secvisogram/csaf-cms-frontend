@@ -107,7 +107,7 @@ jobs:
             --file edge/Dockerfile .
 
       - name: Run static edge smoke tests against the image
-        run: scripts/smoke-edge-image.sh csaf-cms-edge:ci
+        run: npm run smoke:edge -- csaf-cms-edge:ci
 
       - name: Save tested release image
         if: github.event_name == 'release'

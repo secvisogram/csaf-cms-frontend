@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { join, relative, sep } from 'node:path'
 
 const EDITOR_TREE =
   process.env.SMOKE_EDITOR_TREE ?? 'build/client/secvisogram-editor'
@@ -17,7 +17,8 @@ test('every file of the editor asset tree is served with 200', async ({
   request,
 }) => {
   const paths = listFiles(EDITOR_TREE).map(
-    (file) => '/secvisogram-editor/' + relative(EDITOR_TREE, file),
+    (file) =>
+      '/secvisogram-editor/' + relative(EDITOR_TREE, file).split(sep).join('/'),
   )
   expect(paths.length).toBeGreaterThan(0)
 
