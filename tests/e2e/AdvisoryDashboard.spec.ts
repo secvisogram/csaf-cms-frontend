@@ -76,6 +76,9 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/oauth2/userinfo', (route) =>
     route.fulfill({ json: { groups: [] } }),
   )
+  await page.route('**/api/v1/configuration', (route) =>
+    route.fulfill({ json: { vulnId: { autoassign: false } } }),
+  )
   list = await mockAdvisoryList(page, advisories)
   await page.route('**/api/v1/advisories/advisory-1', (route) =>
     route.fulfill({

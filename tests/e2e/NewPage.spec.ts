@@ -18,7 +18,12 @@ const templates = [
 
 async function mockBackend(
   page: Page,
-  options: { groups?: string[]; templatesStatus?: number } = {},
+  options: {
+    groups?: string[]
+    templatesStatus?: number
+    autoassign?: boolean
+    configurationStatus?: number
+  } = {},
 ) {
   await page
     .context()
@@ -38,6 +43,18 @@ async function mockBackend(
   )
   await page.route('**/oauth2/userinfo', (route) =>
     route.fulfill({ json: { groups: options.groups ?? ['author'] } }),
+  )
+  await page.route('**/api/v1/configuration', (route) =>
+    route.fulfill({
+      status: options.configurationStatus ?? 200,
+      json: {
+        vulnId: {
+          infix: '',
+          digits: 4,
+          autoassign: options.autoassign ?? false,
+        },
+      },
+    }),
   )
   await page.route(LIST_URL, (route) => route.fulfill({ json: emptyPage }))
   await page.route('**/api/v1/advisories', (route) =>
@@ -88,6 +105,51 @@ test('Blank document navigates to /new without POST or template requests', async
     JSON.stringify(blankDoc, null, 2),
   )
   expect(requests).toEqual([])
+})
+
+for (const autoassign of [true, false]) {
+  test(`sets autoAssignVulnId to ${autoassign} for a new document when the backend configuration says autoassign: ${autoassign}`, async ({
+    page,
+  }) => {
+    await mockBackend(page, { autoassign })
+
+    await page.goto('/new')
+
+    await expect(page.getByTestId('secvisogram-mock-doc')).toHaveValue(
+      JSON.stringify(blankDoc, null, 2),
+    )
+    await expect
+      .poll(() =>
+        page
+          .locator('secvisogram-editor')
+          .evaluate(
+            (el) =>
+              (el as unknown as { autoAssignVulnId?: boolean })
+                .autoAssignVulnId,
+          ),
+      )
+      .toBe(autoassign)
+  })
+}
+
+test('opens /new with autoAssignVulnId off when the backend configuration cannot be loaded', async ({
+  page,
+}) => {
+  await mockBackend(page, { autoassign: true, configurationStatus: 500 })
+
+  await page.goto('/new')
+
+  await expect(page.getByTestId('secvisogram-mock-doc')).toHaveValue(
+    JSON.stringify(blankDoc, null, 2),
+  )
+  expect(
+    await page
+      .locator('secvisogram-editor')
+      .evaluate(
+        (el) =>
+          (el as unknown as { autoAssignVulnId?: boolean }).autoAssignVulnId,
+      ),
+  ).toBe(false)
 })
 
 test('Use a template navigates to /new?template=<id> and seeds the editor with its content', async ({

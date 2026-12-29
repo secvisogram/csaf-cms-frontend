@@ -29,6 +29,11 @@ async function mockBackend(page: Page) {
   await page.route('**/oauth2/userinfo', (route) =>
     route.fulfill({ json: { groups: ['author', 'editor'] } }),
   )
+  await page.route('**/api/v1/configuration', (route) =>
+    route.fulfill({
+      json: { vulnId: { infix: '', digits: 4, autoassign: false } },
+    }),
+  )
   await page.route('**/api/v1/advisories/some-advisory-id**', (route) => {
     if (route.request().method() === 'PATCH') {
       savedDoc = route.request().postDataJSON().csaf
