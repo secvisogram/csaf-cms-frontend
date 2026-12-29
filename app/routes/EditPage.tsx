@@ -1,7 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { useLoaderData } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { getAdvisory, updateAdvisory } from '~/auth/backend'
+import {
+  getAdvisory,
+  isVulnIdAutoassignEnabled,
+  updateAdvisory,
+} from '~/auth/backend'
 import { getAppConfig } from '~/auth/appConfig'
 import { EditorPageLayout } from '~/components/EditorPageLayout'
 import { SaveFooter, type SaveFields } from '~/components/SaveFooter'
@@ -14,9 +18,10 @@ import {
 import type { Route } from './+types/EditPage'
 
 export const clientLoader = async ({ params }: Route.ClientLoaderArgs) => {
-  const [detail, appConfig] = await Promise.all([
+  const [detail, appConfig, autoAssignVulnId] = await Promise.all([
     getAdvisory(params.advisoryId),
     getAppConfig(),
+    isVulnIdAutoassignEnabled(),
   ])
   if (!detail.ok) {
     throw new Response(detail.error.message, { status: detail.error.status })
@@ -26,13 +31,18 @@ export const clientLoader = async ({ params }: Route.ClientLoaderArgs) => {
     revision: detail.data.revision,
     csaf: detail.data.csaf,
     validatorUrl: appConfig.validatorUrl,
+    autoAssignVulnId,
   }
 }
 
 const EditPage: React.FC = () => {
   const data = useLoaderData<typeof clientLoader>()
   const { t } = useTranslation()
-  const { editorRef, doc, valid } = useEditorHost(data.csaf, data.validatorUrl)
+  const { editorRef, doc, valid } = useEditorHost(
+    data.csaf,
+    data.validatorUrl,
+    data.autoAssignVulnId,
+  )
   const [savedDoc, setSavedDoc] = useState(data.csaf)
   const isDirty = useMemo(() => isDocumentDirty(doc, savedDoc), [doc, savedDoc])
   useUnsavedChangesGuard(isDirty)

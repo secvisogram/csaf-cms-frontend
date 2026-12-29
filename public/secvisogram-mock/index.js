@@ -32,6 +32,7 @@ styles.replaceSync(css`
 class SecvisogramEditorElement extends HTMLElement {
   #doc = null
   #valid = true
+  #autoAssignVulnId = false
   #docEditor
   #validToggle
 
@@ -43,6 +44,15 @@ class SecvisogramEditorElement extends HTMLElement {
     this.#doc = value
     this.#valid = true // each doc write loads a new document, resetting validity state
     this.#render()
+  }
+
+  get autoAssignVulnId() {
+    return this.#autoAssignVulnId
+  }
+
+  set autoAssignVulnId(value) {
+    // Like the real editor: only the boolean true switches it on.
+    this.#autoAssignVulnId = value === true
   }
 
   connectedCallback() {
