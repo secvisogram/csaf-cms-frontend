@@ -10,6 +10,8 @@ async function mockBackend(
   page: Page,
   overrides?: {
     validatorUrl?: string
+    /** Status and body of `GET /api/v1/configuration`. */
+    configuration?: { status?: number; json?: unknown }
     onPatch?: (patch: Patch, route: Route) => Promise<void> | void
   },
 ) {
@@ -33,6 +35,14 @@ async function mockBackend(
     ])
   await page.route('**/oauth2/userinfo', (route) =>
     route.fulfill({ json: { groups: ['editor'] } }),
+  )
+  await page.route('**/api/v1/configuration', (route) =>
+    route.fulfill({
+      status: overrides?.configuration?.status ?? 200,
+      json: overrides?.configuration?.json ?? {
+        vulnId: { infix: '', digits: 4, autoassign: false },
+      },
+    }),
   )
   await page.route('**/api/v1/advisories/some-advisory-id**', (route) => {
     const request = route.request()
@@ -69,6 +79,63 @@ test('fetches the advisory detail and passes doc/locale/validatorUrl to the elem
     validatorUrl: 'https://validator.example',
   })
 })
+
+const readAutoAssignVulnId = (page: Page) =>
+  page
+    .locator('secvisogram-editor')
+    .evaluate(
+      (el) =>
+        (el as unknown as { autoAssignVulnId?: boolean }).autoAssignVulnId,
+    )
+
+test('turns on autoAssignVulnId when the backend configuration enables it', async ({
+  page,
+}) => {
+  await mockBackend(page, {
+    configuration: {
+      json: { vulnId: { infix: '', digits: 4, autoassign: true } },
+    },
+  })
+
+  await page.goto('/some-advisory-id/edit')
+
+  await expect.poll(() => readAutoAssignVulnId(page)).toBe(true)
+})
+
+test('keeps autoAssignVulnId off when the backend configuration disables it', async ({
+  page,
+}) => {
+  await mockBackend(page)
+
+  await page.goto('/some-advisory-id/edit')
+
+  await expect(page.getByTestId('secvisogram-mock-doc')).toHaveValue(
+    JSON.stringify(csaf, null, 2),
+  )
+  expect(await readAutoAssignVulnId(page)).toBe(false)
+})
+
+for (const [name, configuration] of [
+  ['the configuration request fails', { status: 500, json: {} }],
+  ['the configuration has no vulnId section', { json: {} }],
+  [
+    'autoassign is not the boolean true',
+    { json: { vulnId: { autoassign: 'true' } } },
+  ],
+] as const) {
+  test(`keeps autoAssignVulnId off and the editor usable when ${name}`, async ({
+    page,
+  }) => {
+    await mockBackend(page, { configuration })
+
+    await page.goto('/some-advisory-id/edit')
+
+    await expect(page.getByTestId('secvisogram-mock-doc')).toHaveValue(
+      JSON.stringify(csaf, null, 2),
+    )
+    expect(await readAutoAssignVulnId(page)).toBe(false)
+  })
+}
 
 test('tracks the latest doc value from csaf-change events', async ({
   page,

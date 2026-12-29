@@ -15,6 +15,9 @@ async function gotoEditPage(page: import('@playwright/test').Page) {
   await page.route('**/oauth2/userinfo', (route) =>
     route.fulfill({ json: { groups: ['editor'] } }),
   )
+  await page.route('**/api/v1/configuration', (route) =>
+    route.fulfill({ json: { vulnId: { autoassign: false } } }),
+  )
   await page.route('**/api/v1/advisories/some-advisory-id', (route) =>
     route.fulfill({
       json: {
@@ -139,6 +142,23 @@ test('accepts locale and validatorUrl as JS properties', async ({ page }) => {
     locale: 'de',
     validatorUrl: 'https://validator.example/api/v1/validate',
   })
+})
+
+test('accepts autoAssignVulnId as a JS property that only the boolean true switches on', async ({
+  page,
+}) => {
+  await gotoEditPage(page)
+
+  const readBack = await page.locator('secvisogram-editor').evaluate((el) => {
+    const editor = el as HTMLElement & { autoAssignVulnId?: unknown }
+    const read = (value: unknown) => {
+      editor.autoAssignVulnId = value
+      return editor.autoAssignVulnId
+    }
+    return [true, false, 'true', 1, null, undefined].map(read)
+  })
+
+  expect(readBack).toEqual([true, false, false, false, false, false])
 })
 
 test('re-setting doc after mount resets internal state', async ({ page }) => {

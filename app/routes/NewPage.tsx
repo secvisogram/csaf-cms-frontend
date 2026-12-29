@@ -2,7 +2,11 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { href, redirect, useLoaderData, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { getAppConfig } from '~/auth/appConfig'
-import { createAdvisory, getTemplate } from '~/auth/backend'
+import {
+  createAdvisory,
+  getTemplate,
+  isVulnIdAutoassignEnabled,
+} from '~/auth/backend'
 import { canCreateDocuments, getUserInfo } from '~/auth/userInfo'
 import { BLANK_DOCUMENT } from '~/blankDocument'
 import { EditorPageLayout } from '~/components/EditorPageLayout'
@@ -16,9 +20,10 @@ import {
 import type { Route } from './+types/NewPage'
 
 export const clientLoader = async ({ request }: Route.ClientLoaderArgs) => {
-  const [userInfo, appConfig] = await Promise.all([
+  const [userInfo, appConfig, autoAssignVulnId] = await Promise.all([
     getUserInfo(),
     getAppConfig(),
+    isVulnIdAutoassignEnabled(),
   ])
   if (!canCreateDocuments(userInfo)) throw redirect(href('/'))
 
@@ -33,7 +38,7 @@ export const clientLoader = async ({ request }: Route.ClientLoaderArgs) => {
     }
     seed = template.data
   }
-  return { seed, validatorUrl: appConfig.validatorUrl }
+  return { seed, validatorUrl: appConfig.validatorUrl, autoAssignVulnId }
 }
 
 const NewPage: React.FC = () => {
@@ -41,7 +46,11 @@ const NewPage: React.FC = () => {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { notify } = useNotification()
-  const { editorRef, doc, valid } = useEditorHost(data.seed, data.validatorUrl)
+  const { editorRef, doc, valid } = useEditorHost(
+    data.seed,
+    data.validatorUrl,
+    data.autoAssignVulnId,
+  )
   const [savedDoc, setSavedDoc] = useState(data.seed)
   const isDirty = useMemo(() => isDocumentDirty(doc, savedDoc), [doc, savedDoc])
   const { bypassNavigationTo } = useUnsavedChangesGuard(isDirty)

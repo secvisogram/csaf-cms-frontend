@@ -10,11 +10,12 @@ This contract is shared by the host (csaf-cms-frontend) and the editor (secvisog
 
 All properties are set as JavaScript properties on the element, not as string attributes.
 
-| Property       | Type             | Direction                            | Optional | Description                                                         |
-| -------------- | ---------------- | ------------------------------------ | -------- | ------------------------------------------------------------------- |
-| `doc`          | CSAF JSON object | host → element, readable by the host | Yes      | The CSAF document being edited.                                     |
-| `locale`       | string           | host → element                       | Yes      | Language code of the editor's own UI, for example `'en'`.           |
-| `validatorUrl` | string           | host → element                       | Yes      | Base URL of the validator microservice, used for remote validation. |
+| Property           | Type             | Direction                            | Optional | Description                                                            |
+| ------------------ | ---------------- | ------------------------------------ | -------- | ---------------------------------------------------------------------- |
+| `doc`              | CSAF JSON object | host → element, readable by the host | Yes      | The CSAF document being edited.                                        |
+| `locale`           | string           | host → element                       | Yes      | Language code of the editor's own UI, for example `'en'`.              |
+| `validatorUrl`     | string           | host → element                       | Yes      | Base URL of the validator microservice, used for remote validation.    |
+| `autoAssignVulnId` | boolean          | host → element                       | Yes      | Whether the editor assigns a `dl_vuln_id` to each added vulnerability. |
 
 ### `doc`
 
@@ -33,6 +34,12 @@ All properties are set as JavaScript properties on the element, not as string at
 
 - When set, the editor may call `POST {validatorUrl}/api/v1/validate` directly when the user requests remote validation.
 - When unset, client-side validation continues and no remote request is made.
+
+### `autoAssignVulnId`
+
+- Only the boolean `true` switches it on. Any other value, and not setting it, leaves it off.
+- When on, a vulnerability that is added in the form editor of a CSAF 2.1 document gets a unique `dl_vuln_id` (`VULN-0001`, `VULN-0002`, ...). An existing `dl_vuln_id` is never overwritten and the user can still edit the assigned one. CSAF 2.0 documents, documents written to `doc` and edits in the JSON tab are not affected.
+- The host takes the value from the backend configuration (`vulnId.autoassign` of `GET /api/v1/configuration`, see [backend-api.md](backend-api.md)) and sets it as a property. The editor never reads the backend configuration itself.
 
 ## Layout
 
@@ -91,5 +98,6 @@ editor.addEventListener('csaf-validate', (event) => {
 await customElements.whenDefined('secvisogram-editor')
 editor.locale = 'en'
 editor.validatorUrl = 'https://validator.example.com'
+editor.autoAssignVulnId = true
 editor.doc = csafDocument
 ```

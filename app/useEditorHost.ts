@@ -5,6 +5,7 @@ type EditorElement = HTMLElement & {
   doc?: unknown
   locale?: string | undefined
   validatorUrl?: string | undefined
+  autoAssignVulnId?: boolean
 }
 
 /** Property writes on an undefined custom element are lost, so wait for its definition. */
@@ -17,10 +18,15 @@ async function whenEditorReady(
 }
 
 /**
- * Hosts `<secvisogram-editor>`: passes `locale`, `validatorUrl` and the initial
- * `doc`, and tracks the latest `doc` and validity from the editor's events.
+ * Hosts `<secvisogram-editor>`: passes `locale`, `validatorUrl`,
+ * `autoAssignVulnId` and the initial `doc`, and tracks the latest `doc` and
+ * validity from the editor's events.
  */
-export function useEditorHost(initialDoc: unknown, validatorUrl?: string) {
+export function useEditorHost(
+  initialDoc: unknown,
+  validatorUrl?: string,
+  autoAssignVulnId = false,
+) {
   const { i18n } = useTranslation()
   const editorRef = useRef<EditorElement>(null)
   const [doc, setDoc] = useState(initialDoc)
@@ -33,6 +39,14 @@ export function useEditorHost(initialDoc: unknown, validatorUrl?: string) {
     })
     return () => controller.abort()
   }, [i18n.language])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    whenEditorReady(editorRef, controller.signal).then((editor) => {
+      if (editor) editor.autoAssignVulnId = autoAssignVulnId
+    })
+    return () => controller.abort()
+  }, [autoAssignVulnId])
 
   useEffect(() => {
     const controller = new AbortController()

@@ -10,6 +10,7 @@ import {
   getAbout,
   getAdvisory,
   getTemplate,
+  isVulnIdAutoassignEnabled,
   listAdvisoryPage,
   listTemplates,
   updateAdvisory,
@@ -324,6 +325,100 @@ describe('typed backend client', () => {
     await getAbout()
 
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/about', undefined)
+  })
+
+  describe('isVulnIdAutoassignEnabled', () => {
+    it('is on only if vulnId.autoassign is the boolean true', async () => {
+      const fetchMock = mockFetchResolving(200, {
+        vulnId: { infix: '', digits: 4, autoassign: true },
+      })
+
+      await expect(isVulnIdAutoassignEnabled()).resolves.toBe(true)
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/v1/configuration',
+        expect.anything(),
+      )
+    })
+
+    it('is off if vulnId.autoassign is false', async () => {
+      mockFetchResolving(200, { vulnId: { autoassign: false } })
+
+      await expect(isVulnIdAutoassignEnabled()).resolves.toBe(false)
+    })
+
+    it.each([
+      ['missing vulnId', {}],
+      ['missing autoassign', { vulnId: {} }],
+      ['autoassign as a string', { vulnId: { autoassign: 'true' } }],
+      ['autoassign as a number', { vulnId: { autoassign: 1 } }],
+      ['a vulnId that is not an object', { vulnId: 'yes' }],
+      ['a body that is not an object', ['autoassign']],
+      ['a null body', null],
+    ])('is off for %s', async (_name, body) => {
+      mockFetchResolving(200, body)
+
+      await expect(isVulnIdAutoassignEnabled()).resolves.toBe(false)
+    })
+
+    it('is off if the request fails with an error status', async () => {
+      mockFetchResolving(404, { message: 'not found' })
+
+      await expect(isVulnIdAutoassignEnabled()).resolves.toBe(false)
+    })
+
+    it('is off, without redirecting to login, for a 401', async () => {
+      const location = { href: '/' }
+      vi.stubGlobal('window', { location })
+      mockFetchResolving(401, { message: 'unauthorized' })
+
+      await expect(isVulnIdAutoassignEnabled()).resolves.toBe(false)
+      expect(location.href).toBe('/')
+    })
+
+    it('is off, without redirecting to login, for an HTML page answered with 200', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(
+          async () =>
+            new Response('<html>login</html>', {
+              status: 200,
+              headers: { 'Content-Type': 'text/html' },
+            }),
+        ),
+      )
+
+      await expect(isVulnIdAutoassignEnabled()).resolves.toBe(false)
+    })
+
+    it('is off if the request does not answer in time', async () => {
+      const timeout = vi
+        .spyOn(AbortSignal, 'timeout')
+        .mockReturnValue(
+          AbortSignal.abort(new DOMException('timed out', 'TimeoutError')),
+        )
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (_url: string, init: RequestInit) => {
+          init.signal?.throwIfAborted()
+          return new Response('{}')
+        }),
+      )
+
+      await expect(isVulnIdAutoassignEnabled()).resolves.toBe(false)
+      expect(timeout).toHaveBeenCalledWith(5000)
+      timeout.mockRestore()
+    })
+
+    it('is off if the request cannot be sent', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => {
+          throw new Error('network down')
+        }),
+      )
+
+      await expect(isVulnIdAutoassignEnabled()).resolves.toBe(false)
+    })
   })
 
   it('surfaces a non-2xx response as a typed { ok: false, error } result', async () => {

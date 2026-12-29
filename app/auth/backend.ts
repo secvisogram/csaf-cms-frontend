@@ -62,6 +62,11 @@ export type TemplateSummary = {
 
 export type AboutInfo = { version: string }
 
+/** `GET /api/v1/configuration`: the backend settings that are relevant for the frontend. */
+export type FrontendConfiguration = {
+  vulnId?: { infix?: string; digits?: number; autoassign?: boolean }
+}
+
 export type AdvisorySaveInput = {
   csaf: unknown
   summary: string
@@ -240,4 +245,27 @@ export function getTemplate(templateId: string): Promise<ApiResult<unknown>> {
 
 export function getAbout(): Promise<ApiResult<AboutInfo>> {
   return fetchApiOrRedirect(`${API_BASE}/about`)
+}
+
+const CONFIGURATION_TIMEOUT_MS = 5000
+
+/**
+ * Whether the backend wants the editor to assign a `dl_vuln_id` to each added
+ * vulnerability (`vulnId.autoassign` of `GET /api/v1/configuration`).
+ *
+ * The setting is optional, so this never rejects, never redirects to login and
+ * never waits long: anything but `autoassign === true` (an error status, an
+ * HTML body, a timeout, a network error) is off and the editor stays usable.
+ */
+export async function isVulnIdAutoassignEnabled(): Promise<boolean> {
+  try {
+    const response = await fetch(`${API_BASE}/configuration`, {
+      signal: AbortSignal.timeout(CONFIGURATION_TIMEOUT_MS),
+    })
+    if (!response.ok) return false
+    const configuration: FrontendConfiguration | null = await response.json()
+    return configuration?.vulnId?.autoassign === true
+  } catch {
+    return false
+  }
 }

@@ -8,6 +8,7 @@ declare module 'react' {
         doc?: unknown
         locale?: string
         validatorUrl?: string
+        autoAssignVulnId?: boolean
       }
     }
   }
