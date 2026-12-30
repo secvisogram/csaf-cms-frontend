@@ -84,7 +84,10 @@ export function toSearchParams(query: ListQuery): URLSearchParams {
 
 type Selector = string[]
 
-/** The fields the search text is looked up in. */
+/**
+ * The fields the search text is looked up in. The date fields are left out:
+ * the backend takes only an exact date-time for them and rejects a text search.
+ */
 const SEARCH_SELECTORS: Selector[] = [
   ['csaf', 'document', 'title'],
   ['csaf', 'document', 'tracking', 'id'],
@@ -93,6 +96,15 @@ const SEARCH_SELECTORS: Selector[] = [
   ['csaf', 'document', 'tracking', 'aliases'],
   ['csaf', 'vulnerabilities', 'cve'],
   ['csaf', 'vulnerabilities', 'ids', 'text'],
+  ['csaf', 'document', 'category'],
+  ['csaf', 'document', 'csaf_version'],
+  ['csaf', 'document', 'distribution', 'tlp', 'label'],
+  ['csaf', 'document', 'publisher', 'category'],
+  ['csaf', 'document', 'publisher', 'namespace'],
+  ['csaf', 'document', 'tracking', 'status'],
+  ['csaf', 'document', 'tracking', 'version'],
+  ['csaf', 'document', 'tracking', 'revision_history', 'number'],
+  ['csaf', 'document', 'tracking', 'revision_history', 'summary'],
 ]
 
 const textOperator = (
