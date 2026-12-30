@@ -9,7 +9,10 @@ import {
   deleteAdvisoryWithFreshRevision,
   getAbout,
   getAdvisory,
+  getAdvisoryDiff,
+  getAdvisoryVersion,
   getTemplate,
+  listAdvisoryVersions,
   listAdvisoryPage,
   listTemplates,
   updateAdvisory,
@@ -87,6 +90,58 @@ describe('typed backend client', () => {
     await getAdvisory('1')
 
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/advisories/1', undefined)
+  })
+
+  it('listAdvisoryVersions GETs /api/v2/advisories/{id}/advisoryVersions', async () => {
+    const versions = [{ versionId: 'v1', advisoryId: 'a/1' }]
+    const fetchMock = mockFetchResolving(200, versions)
+
+    const result = await listAdvisoryVersions('a/1')
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v2/advisories/a%2F1/advisoryVersions',
+      undefined,
+    )
+    expect(result).toEqual({ ok: true, data: versions })
+  })
+
+  it('getAdvisoryVersion GETs /api/v2/advisories/advisoryVersions/{versionId}', async () => {
+    const version = { versionId: 'v1', csaf: {} }
+    const fetchMock = mockFetchResolving(200, version)
+
+    const result = await getAdvisoryVersion('v1')
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v2/advisories/advisoryVersions/v1',
+      undefined,
+    )
+    expect(result).toEqual({ ok: true, data: version })
+  })
+
+  it('getAdvisoryDiff GETs the diff with from and to as query parameters', async () => {
+    const diff = { advisoryId: 'a1', operations: [] }
+    const fetchMock = mockFetchResolving(200, diff)
+
+    const result = await getAdvisoryDiff('a1', 'v1', 'current')
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v2/advisories/a1/diff?from=v1&to=current',
+      undefined,
+    )
+    expect(result).toEqual({ ok: true, data: diff })
+  })
+
+  it('getAdvisoryDiff surfaces a version the user may not view as an error result', async () => {
+    mockFetchResolving(404, {
+      message: 'Advisory a1 has no version with ID v9',
+    })
+
+    const result = await getAdvisoryDiff('a1', 'v9', 'current')
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { status: 404, message: 'Advisory a1 has no version with ID v9' },
+    })
   })
 
   it('createAdvisory POSTs the csaf/summary/legacyVersion payload', async () => {

@@ -579,10 +579,15 @@ test('shows Create new version only for advisories with canCreateVersion', async
       'Create new version',
     ),
   ).toBeVisible()
+  await page.keyboard.press('Escape')
   await expect(
-    page
-      .getByRole('row', { name: /Authentication bypass in Bar/ })
-      .getByRole('button', { name: /^More actions for/ }),
+    await menuItem(
+      page.getByRole('row', { name: /Authentication bypass in Bar/ }),
+      'Show versions',
+    ),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('menuitem', { name: 'Create new version' }),
   ).toHaveCount(0)
 })
 
@@ -677,11 +682,14 @@ test('shows Delete only for advisories marked deletable', async ({ page }) => {
       'Delete',
     ),
   ).toBeVisible()
+  await page.keyboard.press('Escape')
   await expect(
-    page
-      .getByRole('row', { name: /Authentication bypass in Bar/ })
-      .getByRole('button', { name: /^More actions for/ }),
-  ).toHaveCount(0)
+    await menuItem(
+      page.getByRole('row', { name: /Authentication bypass in Bar/ }),
+      'Show versions',
+    ),
+  ).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Delete' })).toHaveCount(0)
 })
 
 test.describe('delete advisory', () => {
@@ -1148,6 +1156,7 @@ test.describe('row overflow menu', () => {
     await expect(menuButton(page)).toHaveAttribute('aria-expanded', 'true')
     const items = page.getByRole('menuitem')
     await expect(items).toHaveText([
+      'Show versions',
       'Create new version',
       'Change state',
       'Delete',
@@ -1157,7 +1166,7 @@ test.describe('row overflow menu', () => {
     await page.keyboard.press('ArrowDown')
     await expect(items.nth(1)).toBeFocused()
     await page.keyboard.press('End')
-    await expect(items.nth(2)).toBeFocused()
+    await expect(items.nth(3)).toBeFocused()
     await page.keyboard.press('ArrowDown')
     await expect(items.nth(0)).toBeFocused()
 
