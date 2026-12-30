@@ -55,6 +55,59 @@ export type AdvisoryDetail = AdvisoryListItem & {
   csaf: unknown
 }
 
+/** An entry of `GET /api/v2/advisories/{id}/advisoryVersions`: a version that a newer one replaced. */
+export type AdvisoryVersionInfo = {
+  versionId: string
+  advisoryId: string
+  trackingVersion: string | null
+  documentTrackingId: string | null
+  title: string | null
+  workflowState: string
+  owner: string | null
+  currentReleaseDate: string | null
+  /** When the version was stored, an ISO-8601 instant. */
+  createdAt: string
+}
+
+/**
+ * `GET /api/v2/advisories/advisoryVersions/{id}`: the advisory as it was, read-only,
+ * without a revision. Unlike the list entry it has no `versionId` and no
+ * `trackingVersion`; that one is in `csaf.document.tracking.version`.
+ */
+export type AdvisoryVersionDetail = Omit<
+  AdvisoryVersionInfo,
+  'versionId' | 'trackingVersion'
+> & { csaf: unknown }
+
+/** The reference of the current version in a diff request. */
+export const CURRENT_VERSION = 'current'
+
+export type DiffOperation = {
+  /** The backend sends only `add`, `remove` and `replace`. */
+  op: string
+  /** JSON pointer, relative to the CSAF document. */
+  path: string
+  /** The new value; for `remove` the removed one. */
+  value?: unknown
+  /** The old value of a `replace`. */
+  fromValue?: unknown
+}
+
+export type DiffedVersion = {
+  /** The ID of a stored version, or `current`. */
+  ref: string
+  trackingVersion: string | null
+  currentReleaseDate: string | null
+  workflowState: string
+}
+
+export type AdvisoryDiff = {
+  advisoryId: string
+  from: DiffedVersion
+  to: DiffedVersion
+  operations: DiffOperation[]
+}
+
 export type TemplateSummary = {
   templateId: string
   templateDescription: string
@@ -108,6 +161,37 @@ export function getAdvisory(
 ): Promise<ApiResult<AdvisoryDetail>> {
   return fetchApiOrRedirect(
     `${API_BASE}/advisories/${encodeURIComponent(advisoryId)}`,
+  )
+}
+
+/** The stored versions of an advisory, newest first; the current version is not among them. */
+export function listAdvisoryVersions(
+  advisoryId: string,
+): Promise<ApiResult<AdvisoryVersionInfo[]>> {
+  return fetchApiOrRedirect(
+    `${API_BASE_V2}/advisories/${encodeURIComponent(advisoryId)}/advisoryVersions`,
+  )
+}
+
+export function getAdvisoryVersion(
+  versionId: string,
+): Promise<ApiResult<AdvisoryVersionDetail>> {
+  return fetchApiOrRedirect(
+    `${API_BASE_V2}/advisories/advisoryVersions/${encodeURIComponent(versionId)}`,
+  )
+}
+
+/** The changes that lead from `from` to `to`; each is the ID of a stored version or `current`. */
+export function getAdvisoryDiff(
+  advisoryId: string,
+  from: string,
+  to: string,
+): Promise<ApiResult<AdvisoryDiff>> {
+  return fetchApiOrRedirect(
+    withQuery(
+      `${API_BASE_V2}/advisories/${encodeURIComponent(advisoryId)}/diff`,
+      { from, to },
+    ),
   )
 }
 

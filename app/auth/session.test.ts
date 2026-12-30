@@ -126,6 +126,52 @@ describe('fetchApiOrRedirect', () => {
     )
   })
 
+  it('redirects to login on a 401 with an HTML body, like the login proxy sends', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        if (String(input).includes('.well-known')) {
+          return configResponse('/oauth2/sign_in')
+        }
+        return new Response('<html>Sign in</html>', {
+          status: 401,
+          headers: { 'Content-Type': 'text/html' },
+        })
+      }),
+    )
+
+    await expectPending(fetchApiOrRedirect('/api/v1/advisories/1'))
+
+    expect(currentHref()).toContain('/oauth2/sign_in')
+  })
+
+  it('resolves a 401 with a JSON message of the backend as an API error without redirecting', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              message:
+                'The user has no permission to view this advisory version',
+            }),
+            { status: 401 },
+          ),
+      ),
+    )
+
+    await expect(
+      fetchApiOrRedirect('/api/v2/advisories/advisoryVersions/1'),
+    ).resolves.toMatchObject({
+      ok: false,
+      error: {
+        status: 401,
+        message: 'The user has no permission to view this advisory version',
+      },
+    })
+    expect(currentHref()).toBe('https://cms.example/some/page')
+  })
+
   it('resolves a 403 as an API error without redirecting', async () => {
     vi.stubGlobal(
       'fetch',

@@ -11,6 +11,7 @@ import {
   Link,
   redirect,
   useFetcher,
+  useNavigate,
   useNavigation,
   useRevalidator,
   useSearchParams,
@@ -50,6 +51,7 @@ import {
 } from '~/components/WorkflowStateBadge'
 import { WorkflowStateDialog } from '~/components/WorkflowStateDialog'
 import { useNotification } from '~/notifications/NotificationContext'
+import { focusRing, formatDate } from '~/ui'
 import type { Route } from './+types/AdvisoryDashboard'
 import {
   PAGE_SIZES,
@@ -155,21 +157,6 @@ type Features = typeof features
 
 const columnHelper = createColumnHelper<Features, AdvisoryPageItem>()
 
-/** Date-only values are shown in UTC so the calendar day never shifts with the time zone. */
-const formatDate = (value: string, locale: string) => {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  return new Intl.DateTimeFormat(
-    locale,
-    value.includes('T')
-      ? { dateStyle: 'medium', timeStyle: 'short' }
-      : { dateStyle: 'medium', timeZone: 'UTC' },
-  ).format(date)
-}
-
-const focusRing =
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600'
-
 /** The columns a stacked card on a narrow screen keeps. */
 const CARD_COLUMNS = new Set([
   'title',
@@ -190,6 +177,7 @@ const textCell = (value: string | null | undefined) =>
 const AdvisoryDashboard = ({ loaderData }: Route.ComponentProps) => {
   const { t, i18n } = useTranslation()
   const { notify } = useNotification()
+  const navigate = useNavigate()
   const deleteFetcher = useFetcher<typeof clientAction>()
   const isDeleting = deleteFetcher.state !== 'idle'
   // Avoid showing the same toast again if an effect reruns for the same action result.
@@ -389,7 +377,18 @@ const AdvisoryDashboard = ({ loaderData }: Route.ComponentProps) => {
           enableSorting: false,
           cell: ({ row }) => {
             const advisory = row.original
-            const items: RowActionsMenuItem[] = []
+            const items: RowActionsMenuItem[] = [
+              {
+                key: 'versions',
+                label: t('dashboard.actions.versions'),
+                onSelect: () =>
+                  void navigate(
+                    href('/:advisoryId/versions', {
+                      advisoryId: advisory.advisoryId,
+                    }),
+                  ),
+              },
+            ]
             if (advisory.canCreateVersion) {
               items.push({
                 key: 'createVersion',
@@ -464,6 +463,7 @@ const AdvisoryDashboard = ({ loaderData }: Route.ComponentProps) => {
       pendingVersionIds,
       deleteFetcher.submit,
       isDeleting,
+      navigate,
     ],
   )
 

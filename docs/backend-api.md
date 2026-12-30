@@ -25,6 +25,8 @@ csaf-cms-frontend's own API client must reproduce, since it takes over every bac
 
 **CSRF:** the backend enables CSRF by default (`csaf.csrf.enabled`). Every non-GET/HEAD request must send the value of the `XSRF-TOKEN` cookie as an `X-XSRF-TOKEN` header; if the cookie is not set yet, a prior `GET /about` makes the backend set it.
 
+**401:** the API client treats a 401 as an expired session and redirects to login. The one exception is a 401 with a JSON body that has a `message`: the backend sends it when the session is valid but the user may not view an advisory version. The client resolves that as an error. A 401 from the login proxy has an empty or HTML body and still redirects.
+
 ## Paged advisory list (`GET /api/v2/advisories`)
 
 The dashboard lists advisories with the paged v2 endpoint. `GET /api/v1/advisories` is no longer used by csaf-cms-frontend.
@@ -89,6 +91,18 @@ The dashboard lists advisories with the paged v2 endpoint. `GET /api/v1/advisori
 ```
 
 There is no facet or count endpoint. The dashboard counts the advisories of a workflow state with a request of `size=1` and reads `totalElements`.
+
+## Versions and differences (`/api/v2/advisories/...`)
+
+The versions page of the dashboard reads the versions an advisory had before. The backend stores a version when a newer one replaces it, so the current version is not among them.
+
+| Endpoint                                    | Method | Purpose                         | Key request params                                                                                  | Notes                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------- | ------ | ------------------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/advisories/{advisoryId}/advisoryVersions` | GET    | List the stored versions        | path: `advisoryId`                                                                                  | Newest first, without the CSAF documents; empty if none was replaced yet. Versions the user may not view are left out                                                                                                                                                                                                                          |
+| `/advisories/advisoryVersions/{versionId}`  | GET    | Get one stored version          | path: `versionId` (the ID from the list, not of the advisory)                                       | Read-only: the advisory as it was (`advisoryId`, `title`, `workflowState`, `owner`, `currentReleaseDate`, `createdAt` = when it was replaced, `csaf` without comment IDs). It has no `versionId` and no `trackingVersion`; the version is in `csaf.document.tracking.version`. 401 with a JSON `message` if the user may not view this version |
+| `/advisories/{advisoryId}/diff`             | GET    | Get the changes of two versions | query: `from` (required), `to` (default `current`); each is the ID of a stored version or `current` | `{ advisoryId, from, to, operations }`. `operations` is a JSON Patch (RFC 6902) with `add`, `remove` and `replace` only, paths relative to the CSAF document. A `replace` has the old value in `fromValue`, a `remove` the removed value in `value`                                                                                            |
+
+An advisory has exactly one tracking ID (the backend has a unique index on it), so the current version of an advisory is the latest version of the documents with that tracking ID.
 
 ## External validator service (companion microservice, not the CMS backend)
 
