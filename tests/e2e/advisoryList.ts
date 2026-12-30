@@ -21,6 +21,16 @@ const FIELD_OF_SELECTOR: Record<string, string> = {
   'csaf.document.tracking.aliases': 'aliases',
   'csaf.vulnerabilities.cve': 'cves',
   'csaf.vulnerabilities.ids.text': 'vulnerabilityIds',
+  'csaf.document.category': 'category',
+  'csaf.document.csaf_version': 'csafVersion',
+  'csaf.document.distribution.tlp.label': 'tlp',
+  'csaf.document.publisher.category': 'publisherCategory',
+  'csaf.document.publisher.namespace': 'publisherNamespace',
+  'csaf.document.tracking.status': 'trackingStatus',
+  'csaf.document.tracking.version': 'trackingVersion',
+  // not part of the list items: the mock keeps them next to the row for the filter
+  'csaf.document.tracking.revision_history.number': 'revisionNumbers',
+  'csaf.document.tracking.revision_history.summary': 'revisionSummaries',
 }
 
 const FIELD_OF_SORT: Record<string, string> = {

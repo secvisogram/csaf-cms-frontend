@@ -221,6 +221,57 @@ test('searches in the CVE IDs, the aliases and the publisher too', async ({
   await expect(page.getByRole('row')).toHaveCount(2)
 })
 
+test('searches in the category, version, TLP, publisher and revision history too', async ({
+  page,
+}) => {
+  await mockAdvisoryList(page, [
+    {
+      ...advisories[0]!,
+      category: 'csaf_security_advisory',
+      csafVersion: '2.1',
+      tlp: 'AMBER',
+      publisherCategory: 'vendor',
+      publisherNamespace: 'https://foo.example',
+      revisionNumbers: ['0.9.1', '1.0.0'],
+      revisionSummaries: ['Initial text of the advisory'],
+    },
+    {
+      ...advisories[1]!,
+      category: 'csaf_vex',
+      csafVersion: '2.0',
+      tlp: 'WHITE',
+      publisherCategory: 'coordinator',
+      publisherNamespace: 'https://bar.example',
+      revisionNumbers: ['7', '8'],
+      revisionSummaries: ['Fixed typos', 'Added products'],
+    },
+  ])
+  await page.goto('/')
+  const search = page.getByRole('textbox', { name: 'Filter advisories' })
+  const foo = page.getByRole('row', { name: /Buffer overflow in Foo/ })
+  const bar = page.getByRole('row', { name: /Authentication bypass in Bar/ })
+
+  for (const [text, row] of [
+    ['security_advisory', foo],
+    ['2.0', bar],
+    ['amber', foo],
+    ['vendor', foo],
+    ['foo.example', foo],
+    ['interim', foo],
+    ['0.9.1', foo],
+    ['initial text', foo],
+    ['csaf_vex', bar],
+    ['coordinator', bar],
+    ['final', bar],
+    ['8', bar],
+    ['added products', bar],
+  ] as const) {
+    await search.fill(text)
+    await expect(row, text).toBeVisible()
+    await expect(page.getByRole('row'), text).toHaveCount(2)
+  }
+})
+
 test('sends one request after the user stopped typing', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('row')).toHaveCount(3)

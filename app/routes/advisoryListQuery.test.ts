@@ -126,6 +126,15 @@ describe('buildExpression', () => {
       ['csaf', 'document', 'tracking', 'aliases'],
       ['csaf', 'vulnerabilities', 'cve'],
       ['csaf', 'vulnerabilities', 'ids', 'text'],
+      ['csaf', 'document', 'category'],
+      ['csaf', 'document', 'csaf_version'],
+      ['csaf', 'document', 'distribution', 'tlp', 'label'],
+      ['csaf', 'document', 'publisher', 'category'],
+      ['csaf', 'document', 'publisher', 'namespace'],
+      ['csaf', 'document', 'tracking', 'status'],
+      ['csaf', 'document', 'tracking', 'version'],
+      ['csaf', 'document', 'tracking', 'revision_history', 'number'],
+      ['csaf', 'document', 'tracking', 'revision_history', 'summary'],
     ])
     for (const part of expression.expressions) {
       expect(part).toMatchObject({
@@ -134,6 +143,23 @@ describe('buildExpression', () => {
         valueType: 'Text',
         value: 'mocha',
       })
+    }
+  })
+
+  it('does not search the date fields, which the backend only compares exactly', () => {
+    const expression = JSON.parse(buildExpression('2024-01-31', undefined)!)
+
+    const searched = expression.expressions.map((e: any) =>
+      e.selector.join('.'),
+    )
+    for (const date of [
+      'csaf.document.tracking.current_release_date',
+      'csaf.document.tracking.initial_release_date',
+      'csaf.document.tracking.revision_history.date',
+      'lastUpdated',
+      'createdAt',
+    ]) {
+      expect(searched).not.toContain(date)
     }
   })
 
