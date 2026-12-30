@@ -38,6 +38,19 @@ function redirectToLogin(): Promise<never> {
     })
 }
 
+/**
+ * The backend also answers 401 for an advisory or version the user may not
+ * view, with a JSON `message`. The session is valid then, unlike for the empty
+ * or HTML 401 of the login proxy.
+ */
+function isBackendRefusal(body: unknown): boolean {
+  return (
+    typeof body === 'object' &&
+    body !== null &&
+    typeof (body as { message?: unknown }).message === 'string'
+  )
+}
+
 function toApiError(status: number, body: unknown): ApiError {
   const message =
     typeof body === 'object' &&
@@ -84,7 +97,8 @@ function readXsrfToken(): string | undefined {
 }
 
 /**
- * Fetches an API endpoint. A 401, or a successful (2xx) response whose body is
+ * Fetches an API endpoint. A 401 (unless it carries a JSON `message` of the
+ * backend, see `isBackendRefusal`), or a successful (2xx) response whose body is
  * neither JSON nor plain text (e.g. oauth2-proxy returning its HTML login
  * page), is treated as an expired/missing session and redirects to login
  * instead of resolving. Every non-2xx status (including 403 and edge-generated
@@ -104,16 +118,13 @@ export async function fetchApiOrRedirect<T>(
   if (redirectTransition) return redirectTransition
   const response = await fetch(path, requestInit)
 
-  if (response.status === 401) {
-    return redirectToLogin()
-  }
-
   const text = await response.text()
   let body: unknown = null
   if (text.length > 0) {
     try {
       body = JSON.parse(text)
     } catch {
+      if (response.status === 401) return redirectToLogin()
       if (
         response.ok &&
         !response.headers.get('content-type')?.startsWith('text/plain')
@@ -124,6 +135,9 @@ export async function fetchApiOrRedirect<T>(
     }
   }
 
+  if (response.status === 401 && !isBackendRefusal(body)) {
+    return redirectToLogin()
+  }
   if (!response.ok) {
     return { ok: false, error: toApiError(response.status, body) }
   }
